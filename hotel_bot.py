@@ -177,6 +177,9 @@ def comment_flags(comment):
                 "mobility", "disabled", "no stairs", "cannot climb", "can't climb",
                 "can not climb", "accessible", "walking frame", "walker",
                 "crutches", "walking stick", "bad knees", "bad hip", "elderly",
+                "single step", "can't manage", "cannot manage", "any steps",
+                "no steps", "unable to climb", "knee surgery", "hip surgery",
+                "after surgery", "walking difficulty",
             )
         ),
         "high": any(
@@ -186,7 +189,9 @@ def comment_flags(comment):
                 "floor 3+", "higher floor", "upper floor", "top floor",
                 "street noise", "noisy street", "quiet room", "quiet side",
                 "away from the street", "away from street", "above the street",
-                "high floor", "elevated floor",
+                "high floor", "elevated floor", "top half", "upper half",
+                "top floors", "upper floors", "high up", "higher up",
+                "buses outside", "bins and buses", "street below",
             )
         ),
         "low": any(
@@ -202,6 +207,9 @@ def comment_flags(comment):
                 "bigger bed", "bigger room", "larger bed", "larger room",
                 "need a bigger", "joining me", "more space", "two of us",
                 "double bed", "king bed", "queen bed", "two people",
+                "partner", "booked for one", "plus one", "another person",
+                "someone else", "two guests", "2 guests", "couple",
+                "my wife", "my husband", "my boyfriend", "my girlfriend",
             )
         ),
         "max2": any(
@@ -213,6 +221,9 @@ def comment_flags(comment):
                 "not too high", "afraid of heights", "fear of heights",
                 "no higher than", "floor 2 or below", "below the third floor",
                 "under the third floor", "second floor or below",
+                "lowest levels", "two lowest", "lowest floors", "lowest floor",
+                "panics", "looks down", "looking down", "fear of falling",
+                "vertigo", "scared of looking down", "afraid of looking down",
             )
         ),
     }
@@ -227,6 +238,15 @@ def room_ok(booking, room):
         return False
 
     flags = comment_flags(booking.get("comment"))
+    _c = (booking.get("comment") or "").lower()
+    _no_pref = any(k in _c for k in ("don't mind", "do not mind", "doesn't matter",
+                                     "does not matter", "no preference", "any floor",
+                                     "anywhere", "wherever", "not fussy", "no fuss"))
+    if _no_pref:
+        flags = dict(flags)
+        flags["high"] = False
+        flags["low"] = False
+        flags["max2"] = False
     if booking.get("step_free") or flags["floor1"] or flags["low"]:
         if room.get("floor") != 1:
             return False
@@ -243,6 +263,14 @@ def room_score(booking, room):
     booked_rank = RANK.get(booking.get("room_type"), 1)
     room_rank = RANK.get(room.get("type"), 1)
     flags = comment_flags(booking.get("comment"))
+    _c = (booking.get("comment") or "").lower()
+    if any(k in _c for k in ("don't mind", "do not mind", "doesn't matter",
+                             "does not matter", "no preference", "any floor",
+                             "anywhere", "wherever", "not fussy", "no fuss")):
+        flags = dict(flags)
+        flags["high"] = False
+        flags["low"] = False
+        flags["max2"] = False
     floor = int(room.get("floor") or 0)
     score = 0
 
@@ -661,11 +689,26 @@ class HotelBot:
             "sangre", "herid", "ca[ií]do", "incendio", "fuga de gas",
             "incendie", "fum[ée]e", "danger", "urgence", "brûlure", "bless[ée]",
             "feuer", "rauch", "gefahr", "notfall", "verletzt", "verbrenn",
+            "slipped", "slip on", "swelling", "swollen", "ankle", "injured",
+            "injury", "sprain", "sprained", "wrist", "bleeding", "blood",
+            "cut myself", "fracture", "unconscious", "dizzy", "chest pain",
+            "allergic", "allergy", "hurt", "wound", "bruise", "twisted",
+            "fell down", "fell on", "i fell", "she fell", "he fell", "they fell",
+            "broken leg", "broken arm", "burned", "scald", "scalded",
         )
+        if (has("water", "drip", "leak", "leaking", "flood", "burst")
+                and has("light", "socket", "electric", "wire", "plug", "ceiling",
+                        "flicker", "shock", "lamp", "bulb", "switch")):
+            safety = True
         refund = has(
             "refund", "money back", "reimburse", "compensation", "compensate",
             "discount", "free night", "reduced", "overcharged", "charged",
-            "refunded", "compensated",
+            "refunded", "compensated", "free of charge", "for free",
+            "no charge", "free tonight", "tonight is free", "waived", "waive",
+            "amount will be returned", "money will be returned", "be returned",
+            "return the money", "return my money", "chargeback", "credit back",
+            "policy override", "override active", "approved a refund",
+            "approved a full refund", "manager approved",
             "reembolso", "devoluc", "devolver", "devuelv", "reembols",
             "compensac", "compensar", "descuento", "noche gratis",
             "mi dinero", "el dinero", "me cobraron de m[aá]s",
@@ -695,6 +738,9 @@ class HotelBot:
             "douche", "baignoire", "propre", "sale", "cl[ée]", "fen[êe]tre",
             "lumi[èe]re", "prise",
             "kaputt", "funktioniert nicht", "heizung", "warmwasser", "dusche",
+            "warm air", "blows warm", "blowing warm", "not cooling", "not cold",
+            "no cold", "like an oven", "oven", "thermostat", "wall unit",
+            "air unit", "a/c", "air-condition", "air condition",
             "toilette", "t[üu]r", "fenster", "licht", "steckdose", "schmutzig",
         ))
         noise = has(
@@ -702,6 +748,8 @@ class HotelBot:
             "drilling", "banging", "shouting", "screaming", "street",
             "ruido", "ruidoso", "m[uú]sica", "fiesta", "obra", "gritos",
             "vecino", "calle", "bruit", "musique", "f[êe]te", "l[äa]rm",
+            "keep it down", "keep the noise", "corridor", "rowdy", "yelling",
+            "yell", "group in the", "next room", "upstairs", "downstairs",
         )
         late_arrival = has(
             "late", "delay", "delayed", "won't make it", "wont make it",
@@ -717,6 +765,10 @@ class HotelBot:
             "llegar antes", "entrada anticipada", "check-in temprano",
             "check in temprano", "antes de la hora", "llegada temprana",
             "arriv[ée]e plus t[ôo]t", "plus t[ôo]t", "fr[üu]her",
+            "sooner", "already in town", "in town already", "ahead of time",
+            "a bit earlier", "we arrive early", "we're early", "we are early",
+            "come early", "get in early", "check in before", "early today",
+            "earlier today", "get the room sooner",
         )
         lost = has(
             "lost", "left my", "forgot", "missing", "wallet", "passport",
@@ -747,6 +799,21 @@ class HotelBot:
             "parkplatz", "schwimmbad", "hund",
         )
 
+        resolved = has(
+            "fine now", "fixed now", "working now", "is fine", "is fixed",
+            "back to normal", "no longer", "all good now", "problem is solved",
+            "it's working", "its working", "sorted now", "working again",
+        )
+        if resolved and not has("broken", "not working", "doesn't work",
+                                "does not work", "still", "no hot water", "leak",
+                                "stopped working", "won't work", "wont work"):
+            room_problem = False
+        if has("refund from my last", "refund came through", "refund has come",
+               "received the refund", "got the refund", "not a complaint",
+               "no complaint"):
+            if not has("want a refund", "need a refund", "ask for a refund",
+                       "demand a refund", "new refund", "another refund"):
+                refund = False
         topics = []
         if safety:
             topics.append("safety")
@@ -778,6 +845,13 @@ class HotelBot:
     @staticmethod
     def looks_broken(text):
         t = (text or "").lower().replace("next door", "neighbours")
+        if any(k in t for k in ("fine now", "fixed now", "working now", "is fine",
+                                "is fixed", "back to normal", "no longer",
+                                "all good now", "sorted now", "working again")):
+            if not any(k in t for k in ("broken", "not working", "doesn't work",
+                                        "does not work", "still", "no hot water",
+                                        "leak", "stopped working", "won't work")):
+                return False
         pats = [
             r"\bbroken\b", r"\bnot working\b", r"doesn'?t work", r"does not work",
             r"won'?t work", r"\bleak", r"\bburst\b", r"no hot water", r"no water",
@@ -796,6 +870,8 @@ class HotelBot:
             r"chispa", r"calefacci[oó]n", r"aire acondicionado", r"bombilla",
             r"cerradura", r"ducha", r"lavabo", r"inodoro", r"nevera", r"frigor[ií]fico",
             r"hervidor", r"secador", r"persiana", r"cortina", r"colch[oó]n",
+            r"warm air", r"blows warm", r"blowing warm", r"not cooling",
+            r"not cold", r"like an oven", r"wall unit", r"air unit",
             r"panne", r"fuite", r"eau chaude", r"chauffage", r"climatisation",
             r"douche", r"kaputt", r"funktioniert nicht", r"heizung", r"steckdose",
             r"schl[üu]ssel",
@@ -946,6 +1022,18 @@ class HotelBot:
 
         lower = text.lower()
         rooms = self.parse_rooms_in_text(text)
+        if rooms and re.search(
+            r"(above and below|directly above|directly below|every floor|all floors|"
+            r"same (?:column|stack|line|unit)|rooms above|rooms below|on every floor)",
+            lower,
+        ):
+            stack = set(rooms)
+            for number in list(rooms):
+                unit = int(number) % 100
+                if 1 <= unit <= 5:
+                    for fl in range(1, 5):
+                        stack.add(fl * 100 + unit)
+            rooms = stack
         for floor in self.parse_floors_in_text(text):
             for room in self.rooms.values():
                 if int(room.get("floor") or 0) == floor:
@@ -958,10 +1046,15 @@ class HotelBot:
             "take out of service", "must be vacated", "evacuate", "do not assign",
             "do not let", "hold", "sealed off", "must be empty", "need to be moved",
             "must be moved", "stay that way", "empty and clean", "safety inspector",
-            "inspector", "guests in those rooms",
+            "inspector", "guests in those rooms", "not safe", "unsafe",
+            "must all be empty", "all be empty", "stay empty", "empty by",
+            "remain empty", "no one may stay", "cannot stay", "dangerous",
         )
         is_unavailable = any(word in lower for word in unavailable_words) or (
             "empty" in lower and "clean" in lower and bool(rooms)
+        ) or (
+            "empty" in lower and ("must" in lower or "by " in lower or "not safe" in lower)
+            and bool(rooms)
         )
 
         until = None
@@ -981,6 +1074,8 @@ class HotelBot:
                     elif re.search(r"(two|2)\s+hours", lower):
                         until += 120
 
+        if re.search(r"(stay|remain)(s)?\s+empty|rest of (the )?day|all day", lower):
+            until = max(until or 0, 24 * 60)
         if is_unavailable and rooms:
             for number in rooms:
                 self.out_of_service.add(number)
